@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Self-drawn icon for VersaTiles: a folded map sheet (three
+       panels) with a tile grid and a location pin. No upstream logo
+       or trademark used. Transparent background, 13 nodes. -->
+  <path d="M14 26 L52 18 L76 26 L114 18 L114 102 L76 110 L52 102 L14 110 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M52 18 L52 102 M76 26 L76 110" fill="none" stroke="#0284c7" stroke-width="3"/>
+  <path d="M22 44 L44 40 M22 62 L44 58 M22 80 L44 76" fill="none" stroke="#7dd3fc" stroke-width="3" stroke-linecap="round"/>
+  <path d="M60 44 L68 40 M60 62 L68 58" fill="none" stroke="#7dd3fc" stroke-width="3" stroke-linecap="round"/>
+  <path d="M64 30 c-10 0 -16 7 -16 15 c0 11 16 26 16 26 s16 -15 16 -26 c0 -8 -6 -15 -16 -15 z" fill="#dc2626"/>
+  <circle cx="64" cy="45" r="6" fill="#ffffff"/>
+</svg>
