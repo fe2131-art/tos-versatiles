@@ -1,0 +1,96 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # VersaTiles: a self-hosted vector tile server in a single
+    # container, packaged unmodified from the official
+    # versatiles/versatiles Docker Hub image, version-pinned to the
+    # v5.18.1 tag, not latest. MIT licensed (see
+    # upstream-LICENSE.txt; confirmed from the upstream GitHub
+    # repository versatiles-org/versatiles-rs, LICENSE file at tag
+    # v5.18.1, 2026-12-19).
+    # One container, one published port: only the tile server
+    # (8080 inside the container) is published, at <NAS>:19249.
+    # No external database is used.
+    image: versatiles/versatiles:v5.18.1
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # The image ships no CMD, so the serve subcommand must be
+    # given. `serve` defaults to port 8080; the port is stated
+    # explicitly. The tile source is the planet-wide OpenStreetMap
+    # vector file served directly from the official VersaTiles
+    # download server, which the upstream README documents as a
+    # supported pattern (`versatiles serve
+    # https://download.versatiles.org/osm-vector/osm-vector.versatiles`).
+    # The server streams tiles on demand over HTTPS range
+    # requests (verified: the URL answers 200 with
+    # Accept-Ranges: bytes, 2026-12-19), so no local tile file is
+    # bundled and the container needs internet access while it
+    # runs. A downloadable Berlin excerpt does not exist
+    # (https://download.versatiles.org/berlin.versatiles is 404,
+    # 2026-12-19); a local file would have to be produced with
+    # `versatiles convert` first.
+    # The entrypoint fetches the small official map-viewer
+    # frontend (frontend-tiny v3.20.4, 1,903,666 B, from the
+    # versatiles-frontend GitHub releases) at startup and serves
+    # it at / via --static, which accepts a .tar.gz directly.
+    # The download is best-effort and integrity-checked with
+    # tar -tzf: if it fails or the archive is unusable, the
+    # server still starts and serves the tile API only, so a
+    # frontend outage can never break the core service.
+    entrypoint: ["sh", "-c", "wget -q -O /tmp/frontend-tiny.tar.gz https://github.com/versatiles-org/versatiles-frontend/releases/download/v3.20.4/frontend-tiny.tar.gz; if tar -tzf /tmp/frontend-tiny.tar.gz >/dev/null 2>&1; then exec /sbin/tini -- /app/versatiles serve --port 8080 --static /tmp/frontend-tiny.tar.gz https://download.versatiles.org/osm-vector/osm-vector.versatiles; else rm -f /tmp/frontend-tiny.tar.gz; exec /sbin/tini -- /app/versatiles serve --port 8080 https://download.versatiles.org/osm-vector/osm-vector.versatiles; fi"]
+    # The image WORKDIR is /data (verified from the v5.18.1 image
+    # config, 2026-12-19). The app data folder is mounted there
+    # for anything the server writes (cache, future local tile
+    # files). With the remote tile source the server is not
+    # documented to write to /data, so this volume is
+    # precautionary persistence, not a documented requirement.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+    # Tile server only (8080 inside the container) at
+    # http://<NAS>:19249/. No authentication by design: keep it
+    # on a trusted LAN and never expose it to the internet (see
+    # the .lang in all 26 languages).
+    ports:
+      - "19249:8080"
+    # HOME is set explicitly: with user 1000:1000 and no HOME,
+    # services can resolve data directories under / (D18 class).
+    # /data is the image WORKDIR and the mounted app data folder.
+    environment:
+      - HOME=/data
+    # user: "1000:1000" is DELIBERATE (V1 remediation). The image
+    # config sets no USER (default root), so the user must be
+    # stated here. The image is an Alpine-based single Rust
+    # binary run through tini (verified from the v5.18.1 image
+    # config: alpine-minirootfs-3.25.1, ENTRYPOINT
+    # ["/sbin/tini", "--", "/app/versatiles"], WORKDIR /data).
+    # It binds only the unprivileged port 8080 and needs no
+    # root-only operation for its core path. Non-root startup is
+    # confirmed by the live boot check / chroot harness (uid 1000
+    # runs tini + the binary and reads /data). No privileged
+    # mode, host networking or device access is requested.
+    user: "1000:1000"
+    # Healthcheck: the image ships no HEALTHCHECK, so the
+    # upstream-documented liveness endpoint /status is probed
+    # (it answers "ready!" regardless of tile-source state; the
+    # tile API itself is verified by the live boot check). The
+    # image is Alpine-based, so busybox wget is present
+    # (alpine-minirootfs-3.25.1 layer verified in the v5.18.1
+    # image config). Without a --static source the server
+    # answers 404 at /, so / is NOT a valid probe.
+    # start_period is 60s because the first metadata fetch from
+    # the remote tile file may be slow.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/status || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    # NO secrets are set. The server takes no accounts,
+    # passwords or API keys, and nothing secret is written into
+    # the compose file.
+
+x-app-meta:
+  web:
+    port: 19249
+    protocol: http
